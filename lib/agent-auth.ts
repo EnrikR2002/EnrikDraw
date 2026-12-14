@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
+import { notionConfig } from "./agent-notion";
 
 export const scopes = ["drawings:read", "drawings:write", "drawings:delete", "notion:embed"] as const;
 export type Scope = (typeof scopes)[number];
@@ -32,15 +33,16 @@ export function oauthConfig() {
   const issuer = process.env.ENRIKDRAW_OAUTH_ISSUER;
   const keys = process.env.ENRIKDRAW_OAUTH_JWKS_URL;
   const subject = process.env.ENRIKDRAW_OAUTH_SUBJECT;
-  const clientId = process.env.ENRIKDRAW_OAUTH_CLIENT_ID;
-  if (!issuer || !keys || !subject || !clientId) return null;
+  // One OAuth client per connected app (ChatGPT, Claude, ...), separated by spaces or commas.
+  const clientIds = [...new Set((process.env.ENRIKDRAW_OAUTH_CLIENT_ID ?? "").split(/[\s,]+/).filter(Boolean))];
+  if (!issuer || !keys || !subject || !clientIds.length || clientIds.length > 10) return null;
   try {
     for (const value of [issuer, keys]) {
       const url = new URL(value);
       if (url.protocol !== "https:" || url.username || url.password || url.hash || url.search) return null;
     }
     const allowed = oauthScopes.parse((process.env.ENRIKDRAW_OAUTH_SCOPES ?? "drawings:read drawings:write").trim().split(/\s+/));
-    return { issuer, keys, subject, clientId, allowed: [...new Set(allowed)] };
+    return { issuer, keys, subject, clientIds, allowed: [...new Set(allowed)] };
   } catch {
     return null;
   }
@@ -72,11 +74,17 @@ export async function agentScopes(request: Request, origin: string): Promise<Sco
       algorithms: ["RS256"], issuer: oauth.issuer, audience: `${origin}/mcp`, subject: oauth.subject,
       requiredClaims: ["exp", "iat"], maxTokenAge: "1h",
     });
-    if ((payload.azp ?? payload.client_id) !== oauth.clientId || typeof payload.scope !== "string") return null;
+    const client = payload.azp ?? payload.client_id;
+    if (typeof client !== "string" || !oauth.clientIds.includes(client) || typeof payload.scope !== "string") return null;
     const granted = new Set(payload.scope.split(/\s+/));
     const allowed = oauth.allowed.filter((scope) => granted.has(scope));
     return allowed.length ? allowed : null;
   } catch {
     return null;
   }
+}
+
+/** The OAuth scopes a client should ask for: the ceiling, minus Notion embedding when it is not configured. */
+export function advertisedScopes(oauth: NonNullable<ReturnType<typeof oauthConfig>>) {
+  return notionConfig() ? oauth.allowed : oauth.allowed.filter((scope) => scope !== "notion:embed");
 }

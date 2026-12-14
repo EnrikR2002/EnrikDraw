@@ -89,7 +89,7 @@ server such as Auth0. EnrikDraw verifies access tokens as the resource server.
    | `ENRIKDRAW_OAUTH_ISSUER` | Provider's `issuer` |
    | `ENRIKDRAW_OAUTH_JWKS_URL` | Provider's `jwks_uri` |
    | `ENRIKDRAW_OAUTH_SUBJECT` | Your account's exact immutable access-token `sub`, for example `auth0\|…` |
-   | `ENRIKDRAW_OAUTH_CLIENT_ID` | Dedicated ChatGPT OAuth client ID |
+   | `ENRIKDRAW_OAUTH_CLIENT_ID` | Dedicated OAuth client ID. To connect more apps, list one client per app, separated by spaces or commas (at most 10), for example ChatGPT's and Claude's. |
    | `ENRIKDRAW_OAUTH_SCOPES` | Optional space-separated permission ceiling. Defaults to `drawings:read drawings:write`. Add `drawings:delete` or `notion:embed` only if you want ChatGPT to use them. |
 
 4. In ChatGPT on the web, go to **Plugins → Add custom MCP server**. Name it
@@ -102,6 +102,28 @@ server such as Auth0. EnrikDraw verifies access tokens as the resource server.
 See [ChatGPT's custom MCP setup](https://developers.openai.com/api/docs/guides/custom-mcp-server),
 [OpenAI's OAuth documentation](https://developers.openai.com/plugins/build/auth),
 and [Auth0's ChatGPT walkthrough](https://auth0.com/blog/add-remote-mcp-server-chatgpt/).
+
+## Claude (claude.ai, Claude Desktop, Claude Duet)
+
+Claude connects to a remote MCP server as a custom connector with OAuth. Use
+the same API and authorization server as ChatGPT, with a client of its own.
+
+1. In the identity provider, register a second regular web application for
+   Claude with authorization code and PKCE. Its allowed callback URL is
+   `https://claude.ai/api/mcp/auth_callback`. Limit it to your account like the
+   ChatGPT client, and if the API only lets authorized applications request
+   user tokens, authorize this client for `drawings:read` and
+   `drawings:write`.
+2. Append the new client ID to `ENRIKDRAW_OAUTH_CLIENT_ID`, after the ChatGPT
+   one, and redeploy. Both clients keep working.
+3. In Claude, add a custom connector named **EnrikDraw** with the `/mcp` URL.
+   Under the advanced settings enter the Claude client's ID and secret, then
+   connect and sign in with the allowed account.
+
+Unauthenticated requests get a `WWW-Authenticate` challenge naming the
+protected-resource metadata and the scopes to request, so the client asks for
+`drawings:read drawings:write` (plus `notion:embed` when that is configured
+and allowed).
 
 ## Review a drawing visually
 

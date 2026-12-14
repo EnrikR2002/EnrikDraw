@@ -15,7 +15,7 @@ drawing, exporting and importing. EnrikDraw only adds:
 There are no folders, tags, search, thumbnails, sharing or version history.
 Notion organises the drawings; this app just stores them.
 
-See [Connect AI agents](docs/agents.md) for ChatGPT, Codex and Claude Code setup,
+See [Connect AI agents](docs/agents.md) for ChatGPT, Claude, Codex and Claude Code setup,
 tool examples and the one-prompt Notion workflow.
 
 ---
