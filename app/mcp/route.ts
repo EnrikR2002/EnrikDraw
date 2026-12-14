@@ -1,5 +1,5 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { agentScopes, mcpOrigin, oauthConfig } from "@/lib/agent-auth";
+import { advertisedScopes, agentScopes, mcpOrigin, oauthConfig } from "@/lib/agent-auth";
 import { makeMcpServer } from "@/lib/agent-mcp";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const permissions = await agentScopes(request, origin);
   if (!permissions) {
     const challenge = oauth
-      ? `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`
+      ? `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="${advertisedScopes(oauth).join(" ")}"`
       : 'Bearer realm="EnrikDraw MCP"';
     return new Response("EnrikDraw agent authentication required.", {
       status: 401, headers: { ...noStore, "WWW-Authenticate": challenge },

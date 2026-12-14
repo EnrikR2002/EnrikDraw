@@ -89,13 +89,14 @@ test("MCP, editor and manager use the same data and revision gate", async (t) =>
       { sha256: digest(writeOnly), scopes: ["drawings:write"] },
     ]),
     ENRIKDRAW_OAUTH_ISSUER: issuer, ENRIKDRAW_OAUTH_JWKS_URL: `${issuer}jwks`,
-    ENRIKDRAW_OAUTH_SUBJECT: "owner-sub", ENRIKDRAW_OAUTH_CLIENT_ID: "chatgpt-client",
+    ENRIKDRAW_OAUTH_SUBJECT: "owner-sub", ENRIKDRAW_OAUTH_CLIENT_ID: "chatgpt-client, claude-client",
     ENRIKDRAW_NOTION_TOKEN: "test-notion", ENRIKDRAW_NOTION_PAGES: JSON.stringify({ "Project notes": pageId }),
   });
 
   const denied = await rpc("tools/list", {}, null);
   assert.equal(denied.status, 401);
   assert.match(denied.headers.get("WWW-Authenticate")!, /oauth-protected-resource/);
+  assert.match(denied.headers.get("WWW-Authenticate")!, /scope="drawings:read drawings:write"/);
   assert.equal((await rpc("tools/list", {}, manager)).status, 401);
   const metadata = await oauthMetadata().json();
   assert.equal(metadata.resource, `${origin}/mcp`);
@@ -114,6 +115,8 @@ test("MCP, editor and manager use the same data and revision gate", async (t) =>
   }
   const ownerBearer = `Bearer ${await jwt("owner-sub")}`;
   assert.equal((await rpc("tools/list", {}, ownerBearer)).status, 200);
+  // A second configured client (Claude) is accepted too.
+  assert.equal((await rpc("tools/list", {}, `Bearer ${await jwt("owner-sub", `${origin}/mcp`, "claude-client")}`)).status, 200);
   assert.equal((await rpc("server/discover", {}, null, true)).status, 401);
   const discovery = await rpc("server/discover", {}, ownerBearer, true);
   assert.equal(discovery.status, 200);

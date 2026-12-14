@@ -1,5 +1,4 @@
-import { mcpOrigin, oauthConfig } from "@/lib/agent-auth";
-import { notionConfig } from "@/lib/agent-notion";
+import { advertisedScopes, mcpOrigin, oauthConfig } from "@/lib/agent-auth";
 
 export function GET() {
   const origin = mcpOrigin();
@@ -11,6 +10,6 @@ export function GET() {
     resource_name: "EnrikDraw",
     authorization_servers: [oauth.issuer],
     bearer_methods_supported: ["header"],
-    scopes_supported: notionConfig() ? oauth.allowed : oauth.allowed.filter((scope) => scope !== "notion:embed"),
+    scopes_supported: advertisedScopes(oauth),
   }, { headers });
 }
